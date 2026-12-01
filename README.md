@@ -4,11 +4,15 @@ Codex 订阅额度恢复后，按优先级继续本机已授权的桌面会话�
 
 ## 下载和安装
 
-1. 到 [GitHub Releases](../../releases/latest) 下载相应 ZIP。Apple 芯片选 `arm64`，Intel 芯片选 `x86_64`。
+1. 到 [GitHub Releases](../../releases/latest) 下载相应 ZIP。Apple 芯片选 `arm64`，Intel 芯片选 `x86_64`。可在 Mac 的「 → 关于本机」确认芯片或处理器。
 2. 解压后将 `Codex Auto Resume.app` 拖到 macOS「应用程序」并打开。
 3. 选择「启用并打开」，启动当前用户的后台服务。先安装并登录支持 App Server 的 Codex 桌面应用或 Codex CLI。
 
 应用内置 Python 运行时。下载包使用临时签名，Apple 公证状态请看发布说明。macOS 可能提示开发者无法验证。[Apple 的安全打开说明](https://support.apple.com/zh-cn/102445)
+
+可以把发布页的 `SHA256SUMS.txt` 和下载的 ZIP 放在同一目录，再运行 `shasum -a 256 CodexAutoResume-*.zip`，比对所选文件的 SHA256。
+
+更新下载版时，先等正在执行的回合结束，再从菜单栏选择「停用后台服务」。将新版本拖到「应用程序」替换旧版，重新打开并启用服务。此前的任务和设置会从本机数据目录读取。
 
 ## 使用
 
@@ -82,6 +86,7 @@ for Apple Silicon or x86_64 for Intel. Extract the app, move it to Applications,
 and open it. Select **启用并打开** to start the per-user background service.
 You’ll need an installed Codex client signed into your ChatGPT account. The
 dashboard runs locally. Select **授权续跑** to authorize a specific interrupted
-turn. Automatic reset-card use has a separate switch.
+turn. Automatic reset-card use has a separate switch. The app is ad-hoc signed.
+If macOS blocks the first launch, follow [Apple's opening instructions](https://support.apple.com/en-us/102445).
 
 [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY.md)

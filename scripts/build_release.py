@@ -82,7 +82,7 @@ def build(version, output):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--version", default="1.0.1")
+    parser.add_argument("--version", default="1.0.2")
     parser.add_argument("--output", type=Path, default=SOURCE / "dist")
     args = parser.parse_args()
     build(args.version, args.output)

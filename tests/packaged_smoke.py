@@ -46,8 +46,12 @@ def smoke(archive):
         app = root / "Codex Auto Resume.app"
         subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app)], check=True)
         service = app / "Contents/Helpers/CodexAutoResumeService/CodexAutoResumeService"
-        arch = subprocess.check_output(["/usr/bin/lipo", "-archs", str(service)], text=True).strip()
-        assert platform.machine() == arch
+        arch = platform.machine()
+        assert archive.stem.endswith(f"-macOS-{arch}")
+        binaries = app / "Contents/MacOS"
+        for executable in (service, binaries / "CodexAutoResume", binaries / "CodexNetworkMonitor"):
+            actual = subprocess.check_output(["/usr/bin/lipo", "-archs", str(executable)], text=True).strip()
+            assert actual == arch, f"{executable.name}: expected {arch}, got {actual}"
         mock = root / "mock-codex"
         mock.write_text("#!/bin/sh\nexec " + shlex.quote(sys.executable) + " "
                         + shlex.quote(str(Path(__file__).resolve())) + " --fixture\n")
