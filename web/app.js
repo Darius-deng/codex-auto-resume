@@ -9,11 +9,13 @@ if (fragment.has("key")) {
 const token = sessionStorage.getItem("car-session");
 const labels = {
   watching: "观察中", waiting: "等待额度", waiting_network: "等待网络", starting: "正在恢复", running: "执行中",
-  waiting_writer: "等待会话释放",
+  waiting_writer: "等待会话释放", waiting_reserve: "额度保留中",
   completed: "已完成", stopped: "已停止", attention: "需检查",
 };
 const terminal = new Set(["completed", "stopped", "attention"]);
 const active = new Set(["watching", "starting", "running"]);
+const quotaWaiting = new Set(["waiting", "waiting_reserve"]);
+const reserveInput = byId("quota-reserve");
 const timeFormat = new Intl.DateTimeFormat("zh-CN", {
   timeZone: "Asia/Shanghai", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit",
 });
@@ -219,6 +221,7 @@ function renderCandidates(data) {
 function taskMatches(task) {
   if (filter === "all") return true;
   if (filter === "active") return active.has(task.state);
+  if (filter === "waiting") return quotaWaiting.has(task.state);
   if (filter === "other") return ["stopped", "attention"].includes(task.state);
   return task.state === filter;
 }
@@ -269,7 +272,8 @@ function taskCard(task) {
   head.append(element("h3", task.title), badge);
   const path = [task.cwd, task.model, task.effort, task.tier].filter(Boolean).join(" · ");
   const detail = element("p", task.detail, "task-detail");
-  if (task.due && ["waiting", "waiting_network", "waiting_writer"].includes(task.state) && task.enabled) {
+  if (task.due && task.enabled &&
+      (quotaWaiting.has(task.state) || ["waiting_network", "waiting_writer"].includes(task.state))) {
     const left = element("span");
     left.dataset.time = String(task.due);
     detail.append(" 下次检查 · ", left);
@@ -329,7 +333,7 @@ function render(data) {
   byId("connection").dataset.connected = String(connected);
   byId("pause").textContent = data.paused ? "恢复调度" : "暂停全部";
   const activeCount = data.tasks.filter(task => active.has(task.state)).length;
-  const waitingCount = data.tasks.filter(task => task.state === "waiting").length;
+  const waitingCount = data.tasks.filter(task => quotaWaiting.has(task.state)).length;
   const networkCount = data.tasks.filter(task => task.state === "waiting_network").length;
   const writerCount = data.tasks.filter(task => task.state === "waiting_writer").length;
   const pendingCount = (data.candidates || []).length;
@@ -340,6 +344,9 @@ function render(data) {
   byId("overview").textContent = data.paused ? "队列已暂停 · 已启动的回合可继续执行" : overview.join(" · ");
   byId("tasks-meta").textContent = data.tasks.length + " 个已登记会话";
   renderQuota(data);
+  const reserve = String(data.quotaReserve);
+  if (reserveInput.value === reserveInput.defaultValue) reserveInput.value = reserve;
+  reserveInput.defaultValue = reserve;
   renderResets(data);
   renderCandidates(data);
   const signature = JSON.stringify([filter, data.paused, data.tasks]);
@@ -425,6 +432,11 @@ byId("refresh").addEventListener("click", event => perform(event.currentTarget, 
   render(state);
   message(state.quotaError || "已读取订阅额度。", Boolean(state.quotaError));
 }));
+byId("quota-reserve-form").addEventListener("submit", event => {
+  event.preventDefault();
+  perform(byId("quota-reserve-save"), () =>
+    action("/api/quota-reserve", { value: reserveInput.valueAsNumber }, "已保存续跑额度保留线。"));
+});
 byId("reset-auto").addEventListener("click", event => perform(event.currentTarget, () => {
   if (!latest?.resetCards) return undefined;
   const value = !latest.resetCards.enabled;

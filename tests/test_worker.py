@@ -222,6 +222,79 @@ class WorkerTest(unittest.IsolatedAsyncioTestCase):
         await self.go()
         self.assertEqual(len(self.app.starts), 1)
 
+    async def test_quota_reserve_blocks_at_equality_and_releases_after_both_windows_recover(self):
+        task = self.app.add()
+        self.app.usage["codex"] = (90, 95)
+        await self.worker.controls("quota-reserve", value=10)
+        await self.worker.enroll(task, 3)
+        await self.go()
+        self.assertFalse(self.app.starts)
+        self.assertEqual(self.row(task)["state"], "waiting_reserve")
+        self.assertEqual(self.row(task)["due"], self.app.week + quota.RESET_GRACE)
+
+        self.app.usage["codex"] = (10, 90)
+        self.clock = self.app.reset + quota.RESET_GRACE
+        await self.worker.refresh()
+        await self.go()
+        self.assertFalse(self.app.starts)
+        self.assertEqual(self.row(task)["state"], "waiting_reserve")
+
+        self.app.usage["codex"] = (10, 89)
+        self.clock += 60
+        await self.worker.refresh()
+        self.assertEqual(self.row(task)["due"], self.clock)
+        await self.go()
+        self.assertEqual([start["threadId"] for start in self.app.starts], [task])
+
+    async def test_model_reserve_holds_only_applicable_tasks(self):
+        special = self.app.add(model="gpt-special")
+        ordinary = self.app.add()
+        self.app.usage["model-tier"] = (91, 2)
+        await self.worker.controls("quota-reserve", value=10)
+        await self.worker.enroll(special, 5)
+        await self.worker.enroll(ordinary, 1)
+        await self.go()
+        self.assertEqual(self.row(special)["state"], "waiting_reserve")
+        await self.go()
+        self.assertEqual([start["threadId"] for start in self.app.starts], [ordinary])
+        await self.worker.controls("quota-reserve", value=100)
+        self.assertEqual(self.row(ordinary)["state"], "running")
+
+    async def test_quota_reserve_persists_and_lowering_it_rechecks_the_queue(self):
+        task = self.app.add()
+        self.app.usage["codex"] = (95, 0)
+        await self.worker.controls("quota-reserve", value=10)
+        await self.worker.enroll(task, 3)
+        await self.go()
+        self.worker.store.db.close()
+        self.worker = self.new_worker()
+        self.assertEqual(self.worker.status()["quotaReserve"], 10)
+        with self.assertRaises(ActionError):
+            await self.worker.controls("quota-reserve", value=True)
+        self.assertEqual(self.worker.status()["quotaReserve"], 10)
+        await self.worker.controls("quota-reserve", value=0)
+        self.assertEqual(self.row(task)["due"], self.clock)
+        await self.go()
+        self.assertEqual([start["threadId"] for start in self.app.starts], [task])
+
+    async def test_quota_reserve_is_rechecked_after_acquiring_the_writer(self):
+        task = self.app.add()
+        self.app.usage["codex"] = (90, 0)
+        await self.worker.enroll(task, 3)
+        call = self.app.call
+
+        async def set_reserve_after_resume(method, params=None, timeout=None):
+            result = await call(method, params, timeout)
+            if method == "thread/resume":
+                await self.worker.controls("quota-reserve", value=10)
+            return result
+
+        self.app.call = set_reserve_after_resume
+        await self.go()
+        self.assertEqual(self.row(task)["state"], "waiting_reserve")
+        self.assertFalse(self.app.starts)
+        self.assertNotIn(task, self.app.loaded)
+
     async def test_desktop_writer_and_user_stop(self):
         tid = self.app.add()
         await self.worker.enroll(tid, 3)

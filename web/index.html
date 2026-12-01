@@ -29,6 +29,14 @@
           <button id="refresh" class="secondary small" type="button">刷新额度</button>
         </div>
         <div id="quota" class="quota-grid"></div>
+        <form id="quota-reserve-form" class="quota-reserve-form">
+          <label for="quota-reserve">续跑额度保留线（%）</label>
+          <div class="actions">
+            <input id="quota-reserve" type="number" min="0" max="100" step="1" value="0" required aria-describedby="quota-reserve-help">
+            <button id="quota-reserve-save" class="secondary small" type="submit">保存</button>
+          </div>
+          <p id="quota-reserve-help">任一适用窗口的剩余额度达到或低于保留线时，暂缓启动新回合。0 表示关闭。</p>
+        </form>
         <div class="reset-section">
           <div class="section-head">
             <div><h3>重置卡</h3><p id="reset-meta">正在读取重置卡</p></div>

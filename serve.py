@@ -66,7 +66,8 @@ class Dashboard(ThreadingHTTPServer):
                     raise ActionError("提前时间须为 1 到 60 分钟。")
                 await w.schedule_earliest_reset(value * 60)
                 return w.status()
-            if path in {"/api/pause", "/api/priority", "/api/enable", "/api/stop", "/api/track_new", "/api/recheck"}:
+            if path in {"/api/pause", "/api/priority", "/api/enable", "/api/stop", "/api/track_new",
+                        "/api/recheck", "/api/quota-reserve"}:
                 await w.controls(path.removeprefix("/api/"), task_id, value)
                 return w.status()
             if path == "/api/ignore":

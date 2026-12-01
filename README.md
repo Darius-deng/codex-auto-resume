@@ -22,6 +22,8 @@ Codex 订阅额度恢复后，按优先级继续本机已授权的桌面会话�
 4. 「暂停全部」暂停新启动，已开始的回合继续执行。用「关闭续跑」可以暂停单个任务的调度。「停止任务」会结束此次授权，并尝试中断本工具正在执行的回合。会话有新的桌面回合时，可以点「跟踪新回合」重新授权。
 5. 点「查看日志」查看状态变化。首次使用通知时点「测试系统通知」。macOS 要求授权时可允许通知，也可以在「系统设置 → 通知」中查看 Codex Auto Resume 的通知选项。
 
+在「订阅额度」可设置续跑额度保留线（默认 0，关闭）。只要账户或适用的模型额度窗口中有一个剩余额度达到或低于设定比例，任务就会显示「额度保留中」。额度恢复到保留线以上，或调低保留线后，任务会重新检查是否可以启动。保留线在启动新回合前检查，已启动的回合会继续执行。
+
 点红色 × 会隐藏管理面板。点 macOS 菜单栏的圆形箭头图标，选「打开管理面板」即可回来。「退出界面」或 ⌘Q 会退出面板进程，独立的 LaunchAgent 继续调度。
 
 宿舍断网时，因网络中断的已授权回合会进入「等待网络」。Mac 重新联网或从睡眠唤醒后，后台会立即确认 Codex 连通性、可用额度和原回合状态。若 Wi‑Fi 先恢复而互联网还不可用，后台会自动重试连接。Mac 关机后，调度从下次开机并登录时重新开始。
@@ -86,7 +88,9 @@ for Apple Silicon or x86_64 for Intel. Extract the app, move it to Applications,
 and open it. Select **启用并打开** to start the per-user background service.
 You’ll need an installed Codex client signed into your ChatGPT account. The
 dashboard runs locally. Select **授权续跑** to authorize a specific interrupted
-turn. Automatic reset-card use has a separate switch. The app is ad-hoc signed.
+turn. Use **续跑额度保留线（%）** to hold new automated turns whenever any applicable
+quota window has that percentage or less remaining. Set it to 0 to turn it off.
+Automatic reset-card use has a separate switch. The app is ad-hoc signed.
 If macOS blocks the first launch, follow [Apple's opening instructions](https://support.apple.com/en-us/102445).
 
 [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY.md)
