@@ -29,7 +29,7 @@ CONTINUE = (
 )
 FINAL = {"completed", "stopped", "attention"}
 ACTIVE = {"starting", "running"}
-WAITING = {"waiting", "waiting_network", "waiting_writer"}
+WAITING = {"waiting", "waiting_network", "waiting_writer", "waiting_reserve"}
 NETWORK_ERROR = {"codexErrorInfo": {"responseStreamDisconnected": {"httpStatusCode": None}}}
 UUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\Z")
 ROW_KEYS = {
@@ -119,6 +119,7 @@ class Worker:
         self.notify = notify
         self.now = now
         self.paused = store.setting("paused", False)
+        self.quota_reserve = store.setting("quota_reserve", 0)
         self.quota = store.setting("quota")
         self.scope = None
         self.quota_due = 0
@@ -261,6 +262,14 @@ class Worker:
                 self.failures = 0
                 self.network_problem = False
                 self.network_failures = 0
+                if has_quota:
+                    for task in self.store.rows():
+                        if (task["state"] == "waiting_reserve" and task["enabled"]
+                                and task["scope"] == self.scope and task["due"] > now
+                                and not quota.reserve_blockers(state, task["model"],
+                                                               json.loads(task["required_buckets"]),
+                                                               self.quota_reserve)):
+                            self.change(task["id"], due=now)
                 return bool(reset_scope) if for_resets else has_quota
             except ActionError as error:
                 if epoch == self.network_epoch:
@@ -484,6 +493,17 @@ class Worker:
             self.paused = bool(value)
             self.store.set("paused", self.paused)
             self.wake()
+            return
+        if action == "quota-reserve":
+            if type(value) is not int or not 0 <= value <= 100:
+                raise ActionError("额度保留线须为 0 到 100 的整数。")
+            if self.quota_reserve != value:
+                self.store.set("quota_reserve", value)
+                self.quota_reserve = value
+                for task in self.store.rows():
+                    if task["state"] == "waiting_reserve" and task["enabled"]:
+                        self.change(task["id"], due=self.now())
+                self.wake()
             return
         task = self.store.row(task_id)
         if not task:
@@ -728,6 +748,13 @@ class Worker:
                 self.change(task_id, note if task["detail"] != note else None, state="waiting",
                             due=due, unknown_window=json.dumps(visible))
                 return False
+        reserved = quota.reserve_blockers(self.quota, model, bound, self.quota_reserve)
+        if reserved:
+            note = f"适用窗口的剩余额度已降至 {self.quota_reserve}% 或更低。"
+            self.change(task_id, note if task["detail"] != note else None, state="waiting_reserve",
+                        model=model, required_buckets=json.dumps(sorted(bound)),
+                        due=quota.next_check(reserved, self.now()))
+            return False
         return True
 
     def wait_for_writer(self, task):
@@ -806,7 +833,8 @@ class Worker:
             current = self.store.row(task_id)
             if not self.may_start(current) or not self.matches(current, locked_turn, locked_facts):
                 return
-            if writer_wait and not self.quota_allows(current, model, bound):
+            bound.update(locked_facts["buckets"] - {"codex"})
+            if not self.quota_allows(current, model, bound):
                 return
             if self.now() - self.quota["at"] > 60:
                 self.change(task_id, due=self.now())
@@ -1017,7 +1045,8 @@ class Worker:
         network_state = {None: "unknown", True: "online", False: "offline"}[self.network_online]
         if self.network_problem and self.network_online is not False:
             network_state = "reconnecting"
-        return {"paused": self.paused, "quota": self.quota, "quotaError": self.quota_error,
+        return {"paused": self.paused, "quotaReserve": self.quota_reserve,
+                "quota": self.quota, "quotaError": self.quota_error,
                 "quotaDue": self.quota_due, "tasks": tasks, "appServerVersion": self.app.version,
                 "network": network_state, "resetCards": self.resets.status(),
                 "candidates": sorted(self.candidates.values(),

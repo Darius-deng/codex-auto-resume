@@ -60,6 +60,11 @@ def applicable_buckets(state, model, bound_buckets=()):
     return applicable
 
 
+def last_reset(windows):
+    resets = [window["reset"] for window in windows]
+    return max(resets) if all(isinstance(r, (int, float)) and r > 0 for r in resets) else None
+
+
 def blockers(state, model, bound_buckets=()):
     buckets = state["buckets"]
     blocked = {}
@@ -70,14 +75,25 @@ def blockers(state, model, bound_buckets=()):
             continue
         limits = [w for w in bucket["windows"] if w["used"] >= 100]
         if limits:
-            resets = [w["reset"] for w in limits]
-            blocked[key] = max(resets) if all(isinstance(r, (int, float)) and r > 0 for r in resets) else None
+            blocked[key] = last_reset(limits)
         elif bucket["reached"] or bucket["spend"]:
             future = [w["reset"] for w in bucket["windows"] if isinstance(w["reset"], (int, float))
                       and w["reset"] > state["at"]]
             blocked[key] = min(future, default=None)
     if state["allowed"] is False and not blocked:
         blocked["account"] = None
+    return blocked
+
+
+def reserve_blockers(state, model, bound_buckets, reserve):
+    blocked = {}
+    if reserve == 0:
+        return blocked
+    for key in applicable_buckets(state, model, bound_buckets):
+        windows = state["buckets"].get(key, {}).get("windows", [])
+        at_reserve = [window for window in windows if window["used"] >= 100 - reserve]
+        if at_reserve:
+            blocked[key] = last_reset(at_reserve)
     return blocked
 
 
