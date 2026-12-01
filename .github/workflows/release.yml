@@ -33,7 +33,7 @@ jobs:
       - name: Build the self-contained app
         shell: bash
         run: |
-          VERSION=1.0.0
+          VERSION=1.0.1
           if [ "$GITHUB_REF_TYPE" = tag ]; then VERSION="${GITHUB_REF_NAME#v}"; fi
           python scripts/build_release.py --version "$VERSION"
           python tests/packaged_smoke.py dist/*.zip

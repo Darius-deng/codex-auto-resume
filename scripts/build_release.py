@@ -48,13 +48,17 @@ def build(version, output):
             subprocess.run(["/usr/bin/swiftc", "-O", "-target", target, str(SOURCE / source),
                             "-o", str(binaries / name)], check=True)
         build_icon(stage, resources)
+        bundled_service = helpers / SERVICE / SERVICE
+        bundled_service.parent.mkdir()
+        frozen_output = stage / "frozen"
         env = dict(os.environ, MACOSX_DEPLOYMENT_TARGET="13.0")
         subprocess.run([
             sys.executable, "-m", "PyInstaller", "--name", SERVICE, "--target-arch", architecture,
-            "--onedir", "--noconfirm", "--clean", "--distpath", str(helpers),
+            "--onefile", "--noconfirm", "--clean", "--distpath", str(frozen_output),
             "--workpath", str(stage / "work"), "--specpath", str(stage / "spec"),
             "--add-data", f"{SOURCE / 'web'}:web", str(SOURCE / "packaged_entry.py"),
         ], cwd=SOURCE, env=env, check=True)
+        (frozen_output / SERVICE).replace(bundled_service)
         for filename in ("LICENSE", "THIRD_PARTY.md"):
             shutil.copy2(SOURCE / filename, resources)
         shutil.copy2(Path(sysconfig.get_path("stdlib")) / "LICENSE.txt", resources / "LICENSE-CPython.txt")
@@ -70,7 +74,7 @@ def build(version, output):
             command += ["--options", "runtime", "--timestamp"]
         subprocess.run([*command, str(app)], check=True)
         subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app)], check=True)
-        subprocess.run([str(helpers / SERVICE / SERVICE), "--help"], check=True)
+        subprocess.run([str(bundled_service), "--help"], check=True)
         archive = output / f"CodexAutoResume-{version}-macOS-{architecture}.zip"
         subprocess.run(["/usr/bin/ditto", "-c", "-k", "--keepParent", str(app), str(archive)], check=True)
         print(archive)
@@ -78,7 +82,7 @@ def build(version, output):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--version", default="1.0.0")
+    parser.add_argument("--version", default="1.0.1")
     parser.add_argument("--output", type=Path, default=SOURCE / "dist")
     args = parser.parse_args()
     build(args.version, args.output)
