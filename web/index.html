@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Codex Auto Resume</title>
+  <link rel="icon" href="/icon.png" type="image/png">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="top"><div class="frame brand">
+    <div class="identity"><img class="mark" src="/icon.png" width="36" height="36" alt=""><span>Codex Auto Resume</span></div>
+    <span id="connection" class="connection">正在连接</span>
+  </div></header>
+  <main class="frame">
+    <div id="locked" hidden class="notice">请从 Mac 的「应用程序」打开 Codex Auto Resume。这个地址需要本机应用提供访问密钥。</div>
+    <div id="dashboard" hidden>
+      <div class="intro">
+        <div><h1>自动续跑</h1><p id="overview">正在读取队列</p></div>
+        <div class="actions"><button id="pause" class="secondary" type="button">暂停全部</button>
+          <button id="add" class="primary" type="button">添加会话</button></div>
+      </div>
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+      <section aria-labelledby="quota-title" class="quota-section">
+        <div class="section-head">
+          <div><h2 id="quota-title">订阅额度</h2><p id="quota-meta">正在读取额度</p></div>
+          <button id="refresh" class="secondary small" type="button">刷新额度</button>
+        </div>
+        <div id="quota" class="quota-grid"></div>
+        <div class="reset-section">
+          <div class="section-head">
+            <div><h3>重置卡</h3><p id="reset-meta">正在读取重置卡</p></div>
+            <button id="reset-auto" class="secondary small" type="button" aria-pressed="false" disabled>临期自动使用</button>
+          </div>
+          <ul id="reset-expiries" class="reset-expiries"></ul>
+          <p id="reset-result" class="reset-result"></p>
+        </div>
+      </section>
+      <section aria-labelledby="candidates-title" class="candidates-section">
+        <div class="section-head">
+          <div><h2 id="candidates-title">待授权</h2><p id="candidates-meta">正在检查本机中断的 Codex 会话</p></div>
+          <button id="scan" class="secondary small" type="button">立即扫描</button>
+        </div>
+        <div id="candidates" class="candidate-list"></div>
+      </section>
+      <section aria-labelledby="tasks-title" class="tasks-section">
+        <div class="section-head"><div><h2 id="tasks-title">任务队列</h2><p id="tasks-meta"></p></div>
+          <button id="notify" class="secondary small" type="button">测试系统通知</button></div>
+        <div class="filters" aria-label="任务筛选">
+          <button data-filter="all" aria-pressed="true">全部</button>
+          <button data-filter="active" aria-pressed="false">执行中</button>
+          <button data-filter="waiting" aria-pressed="false">等待额度</button>
+          <button data-filter="waiting_network" aria-pressed="false">等待网络</button>
+          <button data-filter="waiting_writer" aria-pressed="false">等待会话释放</button>
+          <button data-filter="completed" aria-pressed="false">已完成</button>
+          <button data-filter="other" aria-pressed="false">已停止或需检查</button>
+        </div>
+        <div id="tasks" class="task-list"></div>
+      </section>
+    </div>
+  </main>
+  <dialog id="enroll">
+    <form id="enroll-form">
+      <div class="dialog-head"><h2>授权自动续跑</h2><button class="secondary small" type="button" data-close="enroll">关闭</button></div>
+      <p>选择或输入 Codex 会话 ID。授权适用于当前回合及后续续跑。检测到额度或网络中断后，工具会在原会话中继续。</p>
+      <label for="thread-options">最近的本机会话</label>
+      <select id="thread-options"><option value="">加载中…</option></select>
+      <label for="thread-id">会话 ID</label>
+      <input id="thread-id" required spellcheck="false" autocomplete="off" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+      <label for="initial-priority">优先级</label>
+      <select id="initial-priority"><option value="5">5 · 最高</option><option value="4">4</option><option value="3" selected>3 · 普通</option><option value="2">2</option><option value="1">1 · 最低</option></select>
+      <div class="dialog-foot"><p id="enroll-message" role="status"></p><button class="primary" type="submit">授权并跟踪</button></div>
+    </form>
+  </dialog>
+  <dialog id="logs">
+    <div class="dialog-head"><h2>任务日志</h2><button class="secondary small" type="button" data-close="logs">关闭</button></div>
+    <p id="logs-title"></p><ol id="logs-list"></ol>
+  </dialog>
+</body>
+</html>
